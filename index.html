@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Anadolu Medeniyetleri Haritası - AYZÖFL</title>
+    <style>
+        :root {
+            --yzofl-navy: #0a192f;
+            --yzofl-gold: #c5a059;
+            --yzofl-white: #f8f9fa;
+            --text-main: #2d3436;
+            --sidebar-bg: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f1f2f6;
+            color: var(--yzofl-navy);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            touch-action: none; 
+        }
+
+        header {
+            background-color: var(--yzofl-navy);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 4px solid var(--yzofl-gold);
+            z-index: 100;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .header-title h1 { margin: 0; font-size: 1.3rem; text-transform: uppercase; letter-spacing: 1px; }
+        .school-info { text-align: right; }
+        .school-info span { display: block; font-size: 0.85rem; color: var(--yzofl-gold); font-weight: bold; }
+
+        #viewport {
+            flex: 1;
+            position: relative;
+            cursor: grab;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: #dfe6e9;
+        }
+
+        #map-container {
+            position: relative;
+            transform-origin: center;
+            transition: transform 0.1s ease-out;
+            will-change: transform;
+        }
+
+        #map-image {
+            max-height: 80vh; /* Normal başlangıç boyutu */
+            border: 4px solid white;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            pointer-events: none;
+        }
+
+        .marker {
+            position: absolute;
+            background: var(--yzofl-navy);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+            border-bottom: 3px solid var(--yzofl-gold);
+            transition: all 0.2s;
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        .marker:hover { background: var(--yzofl-gold); color: var(--yzofl-navy); transform: translate(-50%, -50%) scale(1.1); }
+
+        #info-panel {
+            position: fixed;
+            right: -550px;
+            top: 0;
+            height: 100vh;
+            width: 500px;
+            background: var(--sidebar-bg);
+            box-shadow: -10px 0 30px rgba(0,0,0,0.2);
+            z-index: 200;
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            flex-direction: column;
+            border-left: 6px solid var(--yzofl-navy);
+        }
+
+        #info-panel.open { right: 0; }
+
+        @media (max-width: 768px) {
+            #info-panel { right: 0; top: auto; bottom: -100%; width: 100%; height: 80vh; border-left: none; border-top: 6px solid var(--yzofl-navy); border-radius: 20px 20px 0 0; }
+            #info-panel.open { bottom: 0; }
+            .header-title h1 { font-size: 1rem; }
+            .close-btn { left: auto !important; right: 20px; top: -55px !important; border-radius: 50% !important; width: 45px !important; height: 45px !important; }
+        }
+
+        .panel-header { background: var(--yzofl-navy); color: white; padding: 2rem 1.5rem; }
+        .panel-header h2 { margin: 0; font-size: 1.8rem; border-bottom: 3px solid var(--yzofl-gold); display: inline-block; }
+
+        .tab-menu { display: flex; background: #f8f9fa; border-bottom: 1px solid #ddd; }
+        .tab-btn { flex: 1; padding: 15px; border: none; background: none; cursor: pointer; font-weight: bold; color: #7f8c8d; transition: 0.3s; font-size: 0.85rem; }
+        .tab-btn.active { color: var(--yzofl-navy); border-bottom: 3px solid var(--yzofl-navy); background: white; }
+
+        .content-body { padding: 2rem; line-height: 1.8; color: var(--text-main); overflow-y: auto; font-size: 1.05rem; text-align: justify; }
+
+        .close-btn { position: absolute; left: -50px; top: 20px; width: 50px; height: 50px; background: var(--yzofl-navy); color: white; border: none; cursor: pointer; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; box-shadow: -2px 0 10px rgba(0,0,0,0.1); }
+
+        .map-controls { position: absolute; left: 20px; bottom: 30px; display: flex; flex-direction: column; gap: 10px; }
+        .map-controls button { width: 50px; height: 50px; background: white; border: 1px solid #ccc; border-radius: 10px; cursor: pointer; font-size: 1.3rem; font-weight: bold; color: var(--yzofl-navy); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+
+        #overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; z-index: 150; }
+        #overlay.show { display: block; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title"><h1>Anadolu Medeniyetleri Haritası</h1></div>
+        <div class="school-info"><span>ANTALYA YZÖFL</span><small>Tarih ve Kültür Projesi</small></div>
+    </header>
+
+    <div id="viewport">
+        <div id="map-container">
+            <img id="map-image" src="harita.png" alt="Anadolu Haritası">
+            <div class="marker" style="top: 25%; left: 10%;" onclick="openPanel('Truva')">TRUVA</div>
+            <div class="marker" style="top: 48%; left: 8%;" onclick="openPanel('Lidyalılar')">LİDYALILAR</div>
+            <div class="marker" style="top: 42%; left: 28%;" onclick="openPanel('Frigya')">FRİGYA</div>
+            <div class="marker" style="top: 45%; left: 45%;" onclick="openPanel('Hititler')">HİTİTLER</div>
+            <div class="marker" style="top: 78%; left: 25%;" onclick="openPanel('Likya')">LİKYA</div>
+            <div class="marker" style="top: 45%; left: 85%;" onclick="openPanel('Urartu')">URARTU</div>
+            <div class="marker" style="top: 65%; left: 78%;" onclick="openPanel('Asurlular')">ASURLULAR</div>
+            <div class="marker" style="top: 75%; left: 65%;" onclick="openPanel('Babil')">BABİL</div>
+        </div>
+        <div class="map-controls">
+            <button onclick="zoom(0.2)">+</button>
+            <button onclick="zoom(-0.2)">-</button>
+            <button onclick="resetView()">⟲</button>
+        </div>
+    </div>
+
+    <div id="overlay" onclick="closePanel()"></div>
+    <div id="info-panel">
+        <button class="close-btn" onclick="closePanel()">✕</button>
+        <div class="panel-header"><h2 id="civ-name">Medeniyet</h2></div>
+        <div class="tab-menu">
+            <button class="tab-btn active" onclick="setTab('mimari', this)">MİMARİ</button>
+            <button class="tab-btn" onclick="setTab('kulturel', this)">KÜLTÜREL MİRAS</button>
+            <button class="tab-btn" onclick="setTab('genel', this)">GENEL BİLGİ</button>
+        </div>
+        <div id="content-text" class="content-body"></div>
+    </div>
+
+    <script>
+        const civData = {
+            "Truva": {
+                "mimari": "Truva uygarlığı güçlü savunma mimarisi ile tanınır. Şehir yüksek ve kalın taş surlarla çevrilmiştir. Bu surlar düşman saldırılarına karşı kenti korumak amacıyla yapılmıştır. Evler genellikle taş temel üzerine kerpiç duvarlarla inşa edilmiştir. Şehir planı dar sokaklar ve savunma açısından avantajlı kapılarla düzenlenmiştir. Arkeolojik kazılar Truva’nın birçok kez yıkılıp yeniden inşa edildiğini göstermektedir.",
+                "kulturel": "Truva’nın en önemli kültürel mirası Truva Savaşı ile ilgili efsanelerdir. Bu savaş özellikle destanlarda anlatılmış ve dünya edebiyatında önemli bir yer kazanmıştır. Truva Atı hikâyesi strateji ve savaş zekâsının sembolü haline gelmiştir. Bu efsaneler sayesinde Truva uygarlığı tarih ve mitoloji içinde çok önemli bir yere sahiptir.",
+                "genel": "Truva, günümüzde Çanakkale yakınlarında bulunan eski bir Anadolu kentidir. Ege Denizi ile Karadeniz arasındaki ticaret yollarını kontrol eden önemli bir konuma sahipti. Bu nedenle farklı uygarlıklar arasında sık sık mücadele yaşanmıştır. Yapılan arkeolojik kazılar şehrin binlerce yıllık bir geçmişe sahip olduğunu göstermektedir."
+            },
+            "Lidyalılar": {
+                "mimari": "Lidyalılar şehirlerinde saraylar, tapınaklar ve anıtsal mezarlar inşa etmişlerdir. Başkentleri Sardes’te büyük yapılar ve geniş caddeler bulunuyordu. Lidya mimarisinin en dikkat çekici yapıları tümülüs adı verilen büyük mezar tepeleridir. Bu mezarlar genellikle krallar ve önemli kişiler için yapılmıştır.",
+                "kulturel": "Lidyalılar tarihte ilk madeni parayı kullanan uygarlık olarak bilinir. Bu gelişme ticaretin daha kolay yapılmasını sağlamıştır. Aynı zamanda altın ve gümüş işçiliğinde oldukça gelişmişlerdir. Ticaret sayesinde farklı kültürlerle etkileşim kurmuş ve zengin bir kültürel miras oluşturmuşlardır.",
+                "genel": "Lidya uygarlığı Batı Anadolu’da kurulmuştur. Başkentleri Sardes’tir. Özellikle ticaret sayesinde çok zengin bir devlet haline gelmişlerdir. En ünlü kralları Karun olarak bilinen Krezüs’tür. Lidya Devleti daha sonra Persler tarafından yıkılmıştır."
+            },
+            "Frigya": {
+                "mimari": "Frigler kaya mimarisi ile tanınırlar. Kayalara oyulmuş mezarlar ve tapınaklar yapmışlardır. En bilinen örneklerden biri Midas Anıtı’dır. Bu yapılar Friglerin taş işçiliğinde oldukça gelişmiş olduğunu göstermektedir.",
+                "kulturel": "Frigler müzik ve dokumacılık alanında gelişmiş bir kültüre sahipti. Frig başlığı adı verilen sivri şapkaları kültürel sembolleri olmuştur. Ayrıca tanrıça Kybele’ye büyük önem vermiş ve onun adına tapınaklar yapmışlardır.",
+                "genel": "Frigya Orta Anadolu’da kurulmuş bir uygarlıktır. En ünlü kralları Kral Midas’tır. Tarım ve hayvancılık geçim kaynaklarının başında gelmiştir. Frigya daha sonra farklı uygarlıkların egemenliği altına girmiştir."
+            },
+            "Hititler": {
+                "mimari": "Hititler büyük taş bloklarla yapılan güçlü surlar ve kapılar inşa etmişlerdir. Başkentleri Hattuşaş büyük bir şehir planına sahipti. Aslanlı Kapı ve Sfenksli Kapı gibi anıtsal yapılar Hitit mimarisinin en önemli örnekleridir.",
+                "kulturel": "Hititler yazılı hukuk kuralları oluşturmuş ve birçok tablet bırakmışlardır. Tarihte bilinen ilk yazılı barış antlaşması olan Kadeş Antlaşması Hititler tarafından yapılmıştır. Bu durum onların diplomasiye önem verdiğini gösterir.",
+                "genel": "Hititler Anadolu’da büyük bir imparatorluk kurmuşlardır. Başkentleri Hattuşaş’tır. MÖ 2. binyılda çok güçlü bir devlet olmuşlardır. Ticaret yollarını kontrol ederek ekonomik güç kazanmışlardır."
+            },
+            "Urartu": {
+                "mimari": "Urartular kaleleri ve gelişmiş su kanallarıyla tanınırlar. Kaleler genellikle yüksek kayalık yerlere yapılmıştır. Van Kalesi Urartu mimarisinin en önemli örneklerinden biridir.",
+                "kulturel": "Urartular madencilikte ve metal işlemeciliğinde oldukça ilerlemişlerdir. Özellikle bronz ve demirden yapılan sanat eserleri günümüze kadar ulaşmıştır. Ayrıca sulama sistemleri tarımın gelişmesini sağlamıştır.",
+                "genel": "Urartu Devleti Doğu Anadolu’da Van Gölü çevresinde kurulmuştur. Başkentleri Tuşpa’dır. Güçlü bir krallık kurmuş ve bölgede uzun süre etkili olmuşlardır."
+            },
+            "Asurlular": {
+                "mimari": "Asurlular mimari alanda büyük saraylar, tapınaklar ve şehir surları inşa etmişlerdir. Özellikle sarayların duvarlarını süsleyen kabartmalar Asur mimarisinin önemli özelliklerinden biridir. Bu kabartmalarda savaş sahneleri, kralın başarıları ve günlük yaşam tasvir edilirdi. Ayrıca şehirlerini korumak için güçlü surlar yapmışlardır. Ninova ve Asur şehirlerinde bulunan saray kalıntıları onların mimaride ne kadar gelişmiş olduklarını göstermektedir.",
+                "kulturel": "Asurluların en önemli kültürel miraslarından biri ticaret kolonileri kurmalarıdır. Anadolu’da kurdukları ticaret kolonileri sayesinde yazı Anadolu’ya yayılmıştır. Çivi yazısını kullanarak ticaret anlaşmaları ve resmi belgeler hazırlamışlardır. Ayrıca kurdukları kütüphaneler sayesinde birçok yazılı belge günümüze ulaşmıştır.",
+                "genel": "Asurlular Mezopotamya’da kurulmuş güçlü bir uygarlıktır. Ticaret yollarını kontrol ederek büyük bir ekonomik güç elde etmişlerdir. Anadolu ile Mezopotamya arasında ticaret yaparak kültürel etkileşimi artırmışlardır. Başkentleri zamanla Asur, Kalhu ve Ninova gibi şehirler olmuştur."
+            },
+            "Babil": {
+                "mimari": "Babil uygarlığı görkemli mimari yapılarıyla tanınır. Şehir büyük ve güçlü surlarla çevrilmiştir. En ünlü yapılarından biri İştar Kapısı’dır ve üzerindeki renkli kabartmalar oldukça dikkat çekicidir. Ayrıca Babil’in Asma Bahçeleri antik dünyanın yedi harikasından biri olarak kabul edilir. Bu bahçelerin teras şeklinde yapıldığı ve sulama sistemleri ile yeşil tutulduğu düşünülmektedir.",
+                "kulturel": "Babil uygarlığının en önemli kültürel mirası Hammurabi Kanunlarıdır. Bu kanunlar tarihteki en eski yazılı hukuk kurallarından biri olarak kabul edilir. Kanunlar toplum düzenini sağlamak amacıyla hazırlanmıştır. Babil ayrıca astronomi, matematik ve bilim alanında da önemli gelişmeler göstermiştir.",
+                "genel": "Babil uygarlığı Mezopotamya’da Fırat Nehri çevresinde kurulmuştur. En ünlü krallarından biri Hammurabi’dir. Babil uzun süre bölgede güçlü bir devlet olarak varlığını sürdürmüş ve ticaret ile kültür açısından önemli bir merkez olmuştur."
+            },
+            "Likya": {
+                "mimari": "Likya uygarlığı özellikle kaya mezarları ile tanınır. Bu mezarlar kayalara oyularak yapılmıştır ve çoğu tapınak şeklinde tasarlanmıştır. Ayrıca bazı mezarlar sütunlu ve anıtsal yapılar şeklindedir. Bu mimari yapıların çoğu günümüzde Antalya ve Muğla çevresinde görülebilmektedir.",
+                "kulturel": "Likyalılar tarihte önemli bir yönetim sistemi oluşturmuşlardır. Likya Birliği adı verilen bir federasyon kurmuşlardır. Bu sistemde şehirler kendi temsilcilerini göndererek ortak kararlar alıyordu. Bu yapı günümüzdeki demokratik yönetim sistemlerine benzetilmektedir.",
+                "genel": "Likya uygarlığı Güneybatı Anadolu’da kurulmuştur. Akdeniz kıyısında bulunmaları nedeniyle deniz ticaretiyle gelişmişlerdir. Farklı kültürlerle etkileşim içinde olmuş ve zengin bir kültürel yapı oluşturmuşlardır. Likya şehirleri tarih boyunca önemli ticaret merkezleri olmuştur."
+            }
+        };
+
+        let currentCiv = "";
+        let scale = 1.0; 
+        let pos = { x: 0, y: 0 };
+        const container = document.getElementById('map-container');
+
+        function openPanel(civ) {
+            currentCiv = civ;
+            document.getElementById('civ-name').innerText = civ;
+            document.getElementById('info-panel').classList.add('open');
+            document.getElementById('overlay').classList.add('show');
+            setTab('mimari', document.querySelector('.tab-btn'));
+        }
+
+        function closePanel() {
+            document.getElementById('info-panel').classList.remove('open');
+            document.getElementById('overlay').classList.remove('show');
+        }
+
+        function setTab(type, el) {
+            document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('content-text').innerText = civData[currentCiv][type];
+        }
+
+        function updateMap() {
+            container.style.transform = `translate(${pos.x}px, ${pos.y}px) scale(${scale})`;
+        }
+
+        function zoom(delta) {
+            let newScale = scale + delta;
+            if (newScale >= 0.5 && newScale <= 4.0) {
+                scale = newScale;
+                updateMap();
+            }
+        }
+
+        function resetView() {
+            scale = 1.0; pos = { x: 0, y: 0 };
+            updateMap();
+        }
+
+        let isDragging = false;
+        let startPos = { x: 0, y: 0 };
+
+        const handleStart = (e) => {
+            isDragging = true;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            startPos = { x: clientX - pos.x, y: clientY - pos.y };
+        };
+
+        const handleMove = (e) => {
+            if (!isDragging) return;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            pos.x = clientX - startPos.x;
+            pos.y = clientY - startPos.y;
+            updateMap();
+        };
+
+        const viewport = document.getElementById('viewport');
+        viewport.addEventListener('mousedown', handleStart);
+        viewport.addEventListener('touchstart', handleStart);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('touchmove', handleMove);
+        window.addEventListener('mouseup', () => isDragging = false);
+        window.addEventListener('touchend', () => isDragging = false);
+
+        updateMap();
+    </script>
+</body>
+</html>
